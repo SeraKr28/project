@@ -1,0 +1,151 @@
+---
+format:
+  html:
+    page-layout: full
+echo: false
+warning: false
+tags:
+  - hide-input
+toc: true
+title: 1. Data Overview
+jupyter: python3
+---
+
+
+
+```{python}
+import pandas as pd
+import matplotlib.pyplot as plt
+import seaborn as sns
+import numpy as np
+from pandasql import sqldf
+from datetime import datetime
+import itables
+pysqldf = lambda q: sqldf(q, globals())
+```
+
+```{python}
+df = pd.read_csv('/Users/serafimkrastev/Downloads/superstore_data.csv')
+pd.set_option('display.float_format', '{:.2f}'.format)
+```
+
+```{python}
+df.drop_duplicates(inplace=True)
+```
+
+```{python}
+df.replace(['', 'null', 'Null', 'NULL', 'none', 'None', 'NONE', 'na', 'NA', 'N/A'], np.nan, inplace=True)
+```
+
+```{python}
+itables.show(df.head(50), dom='lrtip')
+```
+
+
+
+## Correlational Heatmap
+
+```{python}
+df_corr = df.corr(numeric_only=True)
+plt.figure(figsize=(12, 10), dpi=200)
+sns.heatmap(df_corr, annot=True, fmt='.2f', cmap='coolwarm', square=True, cbar_kws={"shrink": .8})
+plt.title('Correlation Heatmap')
+plt.tight_layout()
+plt.show()
+```
+
+::: {layout="[70,30]"}
+## Average Number of Store Purchases and Income by Marital Status
+
+
+### 
+
+```{python}
+Marital_Income = df.groupby('Marital_Status')['Income'].mean()
+Marital_Income = Marital_Income.sort_values(ascending=False)
+plt.figure(figsize=(10, 6), dpi=200)
+ax = sns.barplot(x=Marital_Income.index, y=Marital_Income.values)
+ax.yaxis.set_major_formatter(plt.FuncFormatter(lambda x, _: f'{x:,.0f}'))  # Format y-axis as currency
+plt.title('Average Income by Marital Status')
+plt.xlabel('Marital Status')
+plt.ylabel('Average Income')
+plt.xticks(rotation=45)
+plt.show() 
+```
+
+```{python}
+plt.figure(figsize=(10, 6), dpi=200)    
+df[df['NumStorePurchases'] >= 0].groupby('Marital_Status')['NumStorePurchases'].mean().sort_values(ascending=False).plot(kind='bar', color='skyblue')
+plt.xticks(rotation=45)
+plt.title('Average Number of Store Purchases by Marital Status')
+plt.xlabel('Marital Status')
+plt.ylabel('Average Number of Store Purchases')
+plt.show()
+```
+
+```{python}
+age = 2025 - df['Year_Birth']
+# Create age intervals (bins)
+age_bins = [25, 35, 45, 55, 65, 80, 90]
+age_labels = ['25-34', '35-44', '45-54', '55-64', '65-79', '80+']
+df['AgeGroup'] = pd.cut(age, bins=age_bins, labels=age_labels, right=False)
+
+# Calculate mean deals per age group
+grouped = df.groupby('AgeGroup', observed=False)['NumDealsPurchases'].mean().reset_index()
+
+# Barplot: Age group vs. average number of deals purchased
+plt.figure(figsize=(10, 6), dpi=200)
+sns.barplot(x='AgeGroup', y='NumDealsPurchases', data=grouped, color='purple')
+plt.xlabel('Age Group')
+plt.ylabel('Average Number of Deals Purchased')
+plt.title('Average Deals Purchased by Age Group')
+plt.show()
+```
+
+```{python}
+df_spending_pattern = df[['NumWebPurchases', 'NumCatalogPurchases', 'NumStorePurchases', 'NumWebVisitsMonth']]
+
+plt.figure(figsize=(12, 8), dpi=200)
+sns.barplot(data=df_spending_pattern, palette='viridis')
+plt.title('Spending Patterns Across Different Channels', fontsize=20)
+plt.xlabel('Purchase Channels', fontsize=15)
+plt.ylabel('Number of Purchases', fontsize=15)
+plt.show()
+```
+
+```{python}
+education_income = df.groupby('Education')['Income'].mean()
+education_income = education_income.sort_values(ascending=False)
+plt.figure(figsize=(10, 6), dpi=200)
+ax = sns.barplot(y=education_income.index, x=education_income.values, color='teal')
+for p in ax.patches:
+    ax.annotate(f'{p.get_width(): ,.0f}', (p.get_width(), p.get_y() + p.get_height()/2), ha='left', va='center', fontsize=12, color='black')
+ax.xaxis.set_major_formatter(plt.FuncFormatter(lambda x, _: f'{x:,.0f}'))  # Format x-axis as currency
+sns.despine()
+plt.title('Average Income by Education Level', fontsize=16)
+plt.xlabel('Average Income')
+plt.ylabel('Educational Level')
+plt.xticks(rotation=45)
+plt.show()
+```
+
+### Most customers have an income way below 100K a year. Those above are a handful of high-income Outliers
+
+```{python}
+plt.figure(figsize=(12, 8),dpi=200)
+ax = sns.boxplot(data=df, x='Education', y='Income', palette='Set2', hue='Education')
+ax.yaxis.set_major_formatter(plt.FuncFormatter(lambda x, _: f'{x:,.0f}'))  # Format x-axis as currency
+plt.title('Income Distribution by Education Level', fontsize=20)
+plt.xlabel('Education Level', fontsize=15)
+plt.ylabel('Income', fontsize=15)
+plt.xticks(rotation=45)
+plt.tight_layout()
+plt.ylim(0, 200000)
+plt.show()
+```
+
+```{python}
+df.describe().style.format("{:.2f}").bar(subset=['Income'],color='#5fba7d')
+```
+
+
